@@ -66,7 +66,7 @@
     <h2>Experiment Complete!</h2>
     <p id="submit-status">Saving your responses...</p>
     <p id="score-summary"></p>
-    <button class="btn" onclick="downloadCSV()">Download Backup CSV</button>
+    <button class="btn hidden" id="backup-btn" onclick="downloadCSV()">Download Backup CSV</button>
   </div>
 </div>
 
@@ -199,7 +199,7 @@ function finishExperiment() {
   }).then(() => {
     document.getElementById("submit-status").innerText = "Thank you! Your responses have been recorded. You may close this tab.";
   }).catch(() => {
-    document.getElementById("submit-status").innerText = "Network issue — please click Download Backup CSV below and send it to the researcher.";
+    document.getElementById("submit-status").innerText = "Network issue — please click Download Backup CSV below and send it to the researcher."; document.getElementById("backup-btn").classList.remove("hidden");
   });
 }
 
@@ -215,4 +215,5 @@ function downloadCSV() {
 </script>
 </body>
 </html>
+
 
