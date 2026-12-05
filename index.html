@@ -1,0 +1,240 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chord Tuning Perception Study</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 20px; }
+  .card { background: #1e293b; border-radius: 16px; padding: 32px; max-width: 560px; width: 100%; box-shadow: 0 20px 40px rgba(0,0,0,0.4); }
+  h1, h2 { margin-top: 0; color: #38bdf8; }
+  p { line-height: 1.6; color: #cbd5e1; }
+  .btn { background: #0284c7; color: white; border: none; padding: 14px 24px; border-radius: 10px; font-size: 16px; font-weight: 600; cursor: pointer; width: 100%; margin-top: 12px; transition: 0.15s; }
+  .btn:hover:not(:disabled) { background: #0369a1; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-choice { background: #334155; border: 2px solid #475569; width: 48%; display: inline-block; }
+  .btn-choice.selected { background: #0284c7; border-color: #38bdf8; }
+  .row { display: flex; justify-content: space-between; gap: 10px; margin: 16px 0; }
+  .conf-btn { flex: 1; padding: 10px; background: #334155; border: 2px solid #475569; color: white; border-radius: 8px; cursor: pointer; font-weight: bold; }
+  .conf-btn.selected { background: #0284c7; border-color: #38bdf8; }
+  .progress-bg { background: #334155; height: 8px; border-radius: 99px; overflow: hidden; margin-bottom: 20px; }
+  .progress-fill { background: #38bdf8; height: 100%; width: 0%; transition: width 0.3s; }
+  input, select { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: white; font-size: 15px; margin-top: 6px; margin-bottom: 16px; box-sizing: border-box; }
+  .hidden { display: none; }
+  .badge { display: inline-block; background: #0f172a; color: #38bdf8; padding: 4px 12px; border-radius: 99px; font-size: 13px; font-weight: 600; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div id="screen-intro">
+    <h1>Chord Tuning Study</h1>
+    <p>You will hear <strong>70 short pairs of chords</strong> (each pair plays Chord 1, a 1-second pause, then Chord 2). Your task is to decide whether the two chords are tuned <strong>identically</strong> or <strong>slightly differently</strong>.</p>
+    <p><strong>Please wear headphones</strong> in a quiet room. Takes ~10 minutes with a break halfway through.</p>
+    <label>Your Name or Student ID (for class credit):</label>
+    <input type="text" id="pid" placeholder="e.g. Alex M.">
+    <label>Years of formal musical training / instrument experience:</label>
+    <select id="music-years">
+      <option value="0">None (0 years)</option>
+      <option value="1-3">1 to 3 years</option>
+      <option value="4-7">4 to 7 years</option>
+      <option value="8+">8+ years</option>
+    </select>
+    <button class="btn" onclick="startExperiment()">Start Experiment</button>
+  </div>
+
+  <div id="screen-break" class="hidden">
+    <div class="badge">Halfway Point (35 / 70 Complete)</div>
+    <h2>Short Ear Break</h2>
+    <p>Take 15–30 seconds to rest your ears before completing the final 35 trials.</p>
+    <button class="btn" onclick="resumeExperiment()">Continue to Part 2</button>
+  </div>
+
+  <div id="screen-trial" class="hidden">
+    <div class="progress-bg"><div class="progress-fill" id="prog-bar"></div></div>
+    <div class="badge" id="trial-counter">Trial 1 of 70</div>
+    <h2>Are these two chords tuned identically or differently?</h2>
+    <button class="btn" id="play-btn" onclick="playCurrentAudio()">&#9654; Play Chord Pair (7s)</button>
+    <p id="play-status" style="font-size:13px; text-align:center; margin-top:8px;">Listen to the full clip to unlock answers</p>
+    
+    <div class="row">
+      <button class="btn btn-choice" id="ans-same" disabled onclick="selectAnswer('Same')">Identical (Same)</button>
+      <button class="btn btn-choice" id="ans-diff" disabled onclick="selectAnswer('Different')">Different</button>
+    </div>
+
+    <p style="font-size:14px; margin-bottom:6px;">Confidence (1 = Guess, 5 = Certain):</p>
+    <div class="row" id="conf-row">
+      <button class="conf-btn" disabled onclick="selectConf(1)">1</button>
+      <button class="conf-btn" disabled onclick="selectConf(2)">2</button>
+      <button class="conf-btn" disabled onclick="selectConf(3)">3</button>
+      <button class="conf-btn" disabled onclick="selectConf(4)">4</button>
+      <button class="conf-btn" disabled onclick="selectConf(5)">5</button>
+    </div>
+
+    <button class="btn" id="next-btn" disabled onclick="nextTrial()">Next Trial &rarr;</button>
+  </div>
+
+  <div id="screen-end" class="hidden">
+    <h2>Experiment Complete!</h2>
+    <p id="submit-status">Saving your responses to the class spreadsheet...</p>
+    <p id="score-summary"></p>
+    <button class="btn" onclick="downloadCSV()">Download Backup CSV</button>
+  </div>
+</div>
+
+<script>
+const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw8vJAR08bglFzaRi7gq8CcFB8zAGAuaE2sevWY-ENt_99h_a_PlxnEkLGbFL1v1nihWA/exec";
+
+const BASE_FILES = [
+  { key: "C", cond: "12TET_vs_JI", expected: "Different", file: "audio/Q01_1_C_Major_12TET_vs_JI_C_Tuned.mp3", count: 3 },
+  { key: "C", cond: "JI_vs_12TET", expected: "Different", file: "audio/Q02_1_C_Major_JI_C_Tuned_vs_12TET.mp3", count: 3 },
+  { key: "C", cond: "12TET_vs_12TET", expected: "Same", file: "audio/Q03_1_C_Major_12TET_vs_12TET.mp3", count: 2 },
+  { key: "C", cond: "JI_vs_JI", expected: "Same", file: "audio/Q04_1_C_Major_JI_C_Tuned_vs_JI_C_Tuned.mp3", count: 2 },
+  { key: "D", cond: "12TET_vs_JI", expected: "Different", file: "audio/Q05_2_D_Major_12TET_vs_JI_C_Tuned.mp3", count: 3 },
+  { key: "D", cond: "JI_vs_12TET", expected: "Different", file: "audio/Q06_2_D_Major_JI_C_Tuned_vs_12TET.mp3", count: 3 },
+  { key: "D", cond: "12TET_vs_12TET", expected: "Same", file: "audio/Q07_2_D_Major_12TET_vs_12TET.mp3", count: 2 },
+  { key: "D", cond: "JI_vs_JI", expected: "Same", file: "audio/Q08_2_D_Major_JI_C_Tuned_vs_JI_C_Tuned.mp3", count: 2 },
+  { key: "E", cond: "12TET_vs_JI", expected: "Different", file: "audio/Q09_3_E_Major_12TET_vs_JI_C_Tuned.mp3", count: 3 },
+  { key: "E", cond: "JI_vs_12TET", expected: "Different", file: "audio/Q10_3_E_Major_JI_C_Tuned_vs_12TET.mp3", count: 3 },
+  { key: "E", cond: "12TET_vs_12TET", expected: "Same", file: "audio/Q11_3_E_Major_12TET_vs_12TET.mp3", count: 2 },
+  { key: "E", cond: "JI_vs_JI", expected: "Same", file: "audio/Q12_3_E_Major_JI_C_Tuned_vs_JI_C_Tuned.mp3", count: 2 },
+  { key: "F", cond: "12TET_vs_JI", expected: "Different", file: "audio/Q13_4_F_Major_12TET_vs_JI_C_Tuned.mp3", count: 3 },
+  { key: "F", cond: "JI_vs_12TET", expected: "Different", file: "audio/Q14_4_F_Major_JI_C_Tuned_vs_12TET.mp3", count: 3 },
+  { key: "F", cond: "12TET_vs_12TET", expected: "Same", file: "audio/Q15_4_F_Major_12TET_vs_12TET.mp3", count: 2 },
+  { key: "F", cond: "JI_vs_JI", expected: "Same", file: "audio/Q16_4_F_Major_JI_C_Tuned_vs_JI_C_Tuned.mp3", count: 2 },
+  { key: "G", cond: "12TET_vs_JI", expected: "Different", file: "audio/Q17_5_G_Major_12TET_vs_JI_C_Tuned.mp3", count: 3 },
+  { key: "G", cond: "JI_vs_12TET", expected: "Different", file: "audio/Q18_5_G_Major_JI_C_Tuned_vs_12TET.mp3", count: 3 },
+  { key: "G", cond: "12TET_vs_12TET", expected: "Same", file: "audio/Q19_5_G_Major_12TET_vs_12TET.mp3", count: 2 },
+  { key: "G", cond: "JI_vs_JI", expected: "Same", file: "audio/Q20_5_G_Major_JI_C_Tuned_vs_JI_C_Tuned.mp3", count: 2 },
+  { key: "A", cond: "12TET_vs_JI", expected: "Different", file: "audio/Q21_6_A_Major_12TET_vs_JI_C_Tuned.mp3", count: 3 },
+  { key: "A", cond: "JI_vs_12TET", expected: "Different", file: "audio/Q22_6_A_Major_JI_C_Tuned_vs_12TET.mp3", count: 3 },
+  { key: "A", cond: "12TET_vs_12TET", expected: "Same", file: "audio/Q23_6_A_Major_12TET_vs_12TET.mp3", count: 2 },
+  { key: "A", cond: "JI_vs_JI", expected: "Same", file: "audio/Q24_6_A_Major_JI_C_Tuned_vs_JI_C_Tuned.mp3", count: 2 },
+  { key: "B", cond: "12TET_vs_JI", expected: "Different", file: "audio/Q25_7_B_Major_12TET_vs_JI_C_Tuned.mp3", count: 3 },
+  { key: "B", cond: "JI_vs_12TET", expected: "Different", file: "audio/Q26_7_B_Major_JI_C_Tuned_vs_12TET.mp3", count: 3 },
+  { key: "B", cond: "12TET_vs_12TET", expected: "Same", file: "audio/Q27_7_B_Major_12TET_vs_12TET.mp3", count: 2 },
+  { key: "B", cond: "JI_vs_JI", expected: "Same", file: "audio/Q28_7_B_Major_JI_C_Tuned_vs_JI_C_Tuned.mp3", count: 2 }
+];
+
+let trials = [], results = [], idx = 0, currentAns = null, currentConf = null, audioObj = null, startTime = 0, participantId = "", musicYears = "0";
+
+function startExperiment() {
+  participantId = document.getElementById("pid").value.trim() || "Anon_" + Math.floor(Math.random()*10000);
+  musicYears = document.getElementById("music-years").value;
+  trials = [];
+  BASE_FILES.forEach(item => { for(let i=0; i<item.count; i++) trials.push({...item}); });
+  for(let i = trials.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [trials[i], trials[j]] = [trials[j], trials[i]];
+  }
+  document.getElementById("screen-intro").classList.add("hidden");
+  document.getElementById("screen-trial").classList.remove("hidden");
+  loadTrial();
+}
+
+function loadTrial() {
+  currentAns = null; currentConf = null;
+  document.getElementById("trial-counter").innerText = `Trial ${idx + 1} of ${trials.length}`;
+  document.getElementById("prog-bar").style.width = `${(idx / trials.length) * 100}%`;
+  document.getElementById("play-btn").disabled = false;
+  document.getElementById("play-btn").innerHTML = "&#9654; Play Chord Pair (7s)";
+  document.getElementById("play-status").innerText = "Listen to the full clip to unlock answers";
+  ["ans-same", "ans-diff", "next-btn"].forEach(id => document.getElementById(id).disabled = true);
+  ["ans-same", "ans-diff"].forEach(id => document.getElementById(id).classList.remove("selected"));
+  document.querySelectorAll(".conf-btn").forEach(b => { b.disabled = true; b.classList.remove("selected"); });
+}
+
+function playCurrentAudio() {
+  if (audioObj) { audioObj.pause(); }
+  audioObj = new Audio(trials[idx].file);
+  document.getElementById("play-btn").disabled = true;
+  document.getElementById("play-btn").innerText = "Playing...";
+  audioObj.play();
+  audioObj.onended = () => {
+    document.getElementById("play-btn").disabled = false;
+    document.getElementById("play-btn").innerHTML = "&#8635; Replay Clip";
+    document.getElementById("play-status").innerText = "Select your answer and confidence below:";
+    document.getElementById("ans-same").disabled = false;
+    document.getElementById("ans-diff").disabled = false;
+    document.querySelectorAll(".conf-btn").forEach(b => b.disabled = false);
+    if (!startTime) startTime = Date.now();
+  };
+}
+
+function selectAnswer(ans) {
+  currentAns = ans;
+  document.getElementById("ans-same").classList.toggle("selected", ans === "Same");
+  document.getElementById("ans-diff").classList.toggle("selected", ans === "Different");
+  checkReady();
+}
+
+function selectConf(c) {
+  currentConf = c;
+  document.querySelectorAll(".conf-btn").forEach((b, i) => b.classList.toggle("selected", i + 1 === c));
+  checkReady();
+}
+
+function checkReady() {
+  if (currentAns && currentConf) document.getElementById("next-btn").disabled = false;
+}
+
+function nextTrial() {
+  const t = trials[idx];
+  results.push({
+    trialNum: idx + 1,
+    key: t.key,
+    condition: t.cond,
+    expected: t.expected,
+    answer: currentAns,
+    correct: currentAns === t.expected ? 1 : 0,
+    confidence: currentConf,
+    rt: Date.now() - startTime,
+    file: t.file
+  });
+  startTime = 0;
+  idx++;
+  if (idx === 35) {
+    document.getElementById("screen-trial").classList.add("hidden");
+    document.getElementById("screen-break").classList.remove("hidden");
+  } else if (idx < trials.length) {
+    loadTrial();
+  } else {
+    finishExperiment();
+  }
+}
+
+function resumeExperiment() {
+  document.getElementById("screen-break").classList.add("hidden");
+  document.getElementById("screen-trial").classList.remove("hidden");
+  loadTrial();
+}
+
+function finishExperiment() {
+  document.getElementById("screen-trial").classList.add("hidden");
+  document.getElementById("screen-end").classList.remove("hidden");
+  const score = results.reduce((s, r) => s + r.correct, 0);
+  document.getElementById("score-summary").innerText = `Overall Accuracy: ${score} / ${results.length} (${Math.round(score/results.length*100)}%)`;
+  
+  fetch(GOOGLE_SCRIPT_URL, {
+    method: "POST",
+    mode: "no-cors",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ participantId, musicYears, trials: results })
+  }).then(() => {
+    document.getElementById("submit-status").innerText = "Responses saved to the class Google Sheet! You may close this tab.";
+  }).catch(() => {
+    document.getElementById("submit-status").innerText = "Network issue — please click Download Backup CSV below and send it to the researcher.";
+  });
+}
+
+function downloadCSV() {
+  const header = "Participant_ID,Music_Years,Trial_Num,Key,Condition,Expected_Answer,User_Answer,Is_Correct,Confidence,Reaction_Time_ms,Audio_File\n";
+  const rows = results.map(r => `${participantId},${musicYears},${r.trialNum},${r.key},${r.condition},${r.expected},${r.answer},${r.correct},${r.confidence},${r.rt},${r.file}`).join("\n");
+  const blob = new Blob([header + rows], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `chord_study_${participantId}.csv`;
+  a.click();
+}
+</script>
+</body>
+</html>
