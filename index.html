@@ -14,9 +14,7 @@
   .btn:disabled { opacity: 0.4; cursor: not-allowed; }
   .btn-choice { background: #334155; border: 2px solid #475569; width: 48%; display: inline-block; }
   .btn-choice.selected { background: #0284c7; border-color: #38bdf8; }
-  .row { display: flex; justify-content: space-between; gap: 10px; margin: 16px 0; }
-  .conf-btn { flex: 1; padding: 10px; background: #334155; border: 2px solid #475569; color: white; border-radius: 8px; cursor: pointer; font-weight: bold; }
-  .conf-btn.selected { background: #0284c7; border-color: #38bdf8; }
+  .row { display: flex; justify-content: space-between; gap: 10px; margin: 20px 0; }
   .progress-bg { background: #334155; height: 8px; border-radius: 99px; overflow: hidden; margin-bottom: 20px; }
   .progress-fill { background: #38bdf8; height: 100%; width: 0%; transition: width 0.3s; }
   input, select { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: white; font-size: 15px; margin-top: 6px; margin-bottom: 16px; box-sizing: border-box; }
@@ -30,7 +28,7 @@
     <h1>Chord Tuning Study</h1>
     <p>You will hear <strong>70 short pairs of chords</strong> (each pair plays Chord 1, a 1-second pause, then Chord 2). Your task is to decide whether the two chords are tuned <strong>identically</strong> or <strong>slightly differently</strong>.</p>
     <p><strong>Please wear headphones</strong> in a quiet room. Takes ~10 minutes with a break halfway through.</p>
-    <label>Your Name or Student ID (for class credit):</label>
+    <label>Your Name:</label>
     <input type="text" id="pid" placeholder="e.g. Alex M.">
     <label>Years of formal musical training / instrument experience:</label>
     <select id="music-years">
@@ -57,17 +55,8 @@
     <p id="play-status" style="font-size:13px; text-align:center; margin-top:8px;">Listen to the full clip to unlock answers</p>
     
     <div class="row">
-      <button class="btn btn-choice" id="ans-same" disabled onclick="selectAnswer('Same')">Identical (Same)</button>
+      <button class="btn btn-choice" id="ans-same" disabled onclick="selectAnswer('Same')">Same</button>
       <button class="btn btn-choice" id="ans-diff" disabled onclick="selectAnswer('Different')">Different</button>
-    </div>
-
-    <p style="font-size:14px; margin-bottom:6px;">Confidence (1 = Guess, 5 = Certain):</p>
-    <div class="row" id="conf-row">
-      <button class="conf-btn" disabled onclick="selectConf(1)">1</button>
-      <button class="conf-btn" disabled onclick="selectConf(2)">2</button>
-      <button class="conf-btn" disabled onclick="selectConf(3)">3</button>
-      <button class="conf-btn" disabled onclick="selectConf(4)">4</button>
-      <button class="conf-btn" disabled onclick="selectConf(5)">5</button>
     </div>
 
     <button class="btn" id="next-btn" disabled onclick="nextTrial()">Next Trial &rarr;</button>
@@ -75,7 +64,7 @@
 
   <div id="screen-end" class="hidden">
     <h2>Experiment Complete!</h2>
-    <p id="submit-status">Saving your responses to the class spreadsheet...</p>
+    <p id="submit-status">Saving your responses...</p>
     <p id="score-summary"></p>
     <button class="btn" onclick="downloadCSV()">Download Backup CSV</button>
   </div>
@@ -115,7 +104,7 @@ const BASE_FILES = [
   { key: "B", cond: "JI_vs_JI", expected: "Same", file: "audio/Q28_7_B_Major_JI_C_Tuned_vs_JI_C_Tuned.mp3", count: 2 }
 ];
 
-let trials = [], results = [], idx = 0, currentAns = null, currentConf = null, audioObj = null, startTime = 0, participantId = "", musicYears = "0";
+let trials = [], results = [], idx = 0, currentAns = null, audioObj = null, startTime = 0, participantId = "", musicYears = "0";
 
 function startExperiment() {
   participantId = document.getElementById("pid").value.trim() || "Anon_" + Math.floor(Math.random()*10000);
@@ -132,7 +121,7 @@ function startExperiment() {
 }
 
 function loadTrial() {
-  currentAns = null; currentConf = null;
+  currentAns = null;
   document.getElementById("trial-counter").innerText = `Trial ${idx + 1} of ${trials.length}`;
   document.getElementById("prog-bar").style.width = `${(idx / trials.length) * 100}%`;
   document.getElementById("play-btn").disabled = false;
@@ -140,7 +129,6 @@ function loadTrial() {
   document.getElementById("play-status").innerText = "Listen to the full clip to unlock answers";
   ["ans-same", "ans-diff", "next-btn"].forEach(id => document.getElementById(id).disabled = true);
   ["ans-same", "ans-diff"].forEach(id => document.getElementById(id).classList.remove("selected"));
-  document.querySelectorAll(".conf-btn").forEach(b => { b.disabled = true; b.classList.remove("selected"); });
 }
 
 function playCurrentAudio() {
@@ -152,10 +140,9 @@ function playCurrentAudio() {
   audioObj.onended = () => {
     document.getElementById("play-btn").disabled = false;
     document.getElementById("play-btn").innerHTML = "&#8635; Replay Clip";
-    document.getElementById("play-status").innerText = "Select your answer and confidence below:";
+    document.getElementById("play-status").innerText = "Select your answer below:";
     document.getElementById("ans-same").disabled = false;
     document.getElementById("ans-diff").disabled = false;
-    document.querySelectorAll(".conf-btn").forEach(b => b.disabled = false);
     if (!startTime) startTime = Date.now();
   };
 }
@@ -164,17 +151,7 @@ function selectAnswer(ans) {
   currentAns = ans;
   document.getElementById("ans-same").classList.toggle("selected", ans === "Same");
   document.getElementById("ans-diff").classList.toggle("selected", ans === "Different");
-  checkReady();
-}
-
-function selectConf(c) {
-  currentConf = c;
-  document.querySelectorAll(".conf-btn").forEach((b, i) => b.classList.toggle("selected", i + 1 === c));
-  checkReady();
-}
-
-function checkReady() {
-  if (currentAns && currentConf) document.getElementById("next-btn").disabled = false;
+  document.getElementById("next-btn").disabled = false;
 }
 
 function nextTrial() {
@@ -186,7 +163,7 @@ function nextTrial() {
     expected: t.expected,
     answer: currentAns,
     correct: currentAns === t.expected ? 1 : 0,
-    confidence: currentConf,
+    confidence: "",
     rt: Date.now() - startTime,
     file: t.file
   });
@@ -220,15 +197,15 @@ function finishExperiment() {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ participantId, musicYears, trials: results })
   }).then(() => {
-    document.getElementById("submit-status").innerText = "Responses saved to the class Google Sheet! You may close this tab.";
+    document.getElementById("submit-status").innerText = "Thank you! Your responses have been recorded. You may close this tab.";
   }).catch(() => {
     document.getElementById("submit-status").innerText = "Network issue — please click Download Backup CSV below and send it to the researcher.";
   });
 }
 
 function downloadCSV() {
-  const header = "Participant_ID,Music_Years,Trial_Num,Key,Condition,Expected_Answer,User_Answer,Is_Correct,Confidence,Reaction_Time_ms,Audio_File\n";
-  const rows = results.map(r => `${participantId},${musicYears},${r.trialNum},${r.key},${r.condition},${r.expected},${r.answer},${r.correct},${r.confidence},${r.rt},${r.file}`).join("\n");
+  const header = "Participant_ID,Music_Years,Trial_Num,Key,Condition,Expected_Answer,User_Answer,Is_Correct,Reaction_Time_ms,Audio_File\n";
+  const rows = results.map(r => `${participantId},${musicYears},${r.trialNum},${r.key},${r.condition},${r.expected},${r.answer},${r.correct},${r.rt},${r.file}`).join("\n");
   const blob = new Blob([header + rows], { type: "text/csv" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -238,3 +215,4 @@ function downloadCSV() {
 </script>
 </body>
 </html>
+
