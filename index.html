@@ -131,20 +131,33 @@ function loadTrial() {
   ["ans-same", "ans-diff"].forEach(id => document.getElementById(id).classList.remove("selected"));
 }
 
+let unlockTimer = null;
+function unlockControls(msg) {
+  if (unlockTimer) { clearTimeout(unlockTimer); unlockTimer = null; }
+  document.getElementById("play-btn").disabled = false;
+  document.getElementById("play-btn").innerHTML = "&#8635; Replay Clip";
+  document.getElementById("play-status").innerText = msg || "Select your answer below:";
+  document.getElementById("ans-same").disabled = false;
+  document.getElementById("ans-diff").disabled = false;
+  if (!startTime) startTime = Date.now();
+}
+
 function playCurrentAudio() {
   if (audioObj) { audioObj.pause(); }
+  if (unlockTimer) { clearTimeout(unlockTimer); }
   audioObj = new Audio(trials[idx].file);
+  audioObj.preload = "auto";
   document.getElementById("play-btn").disabled = true;
   document.getElementById("play-btn").innerText = "Playing...";
-  audioObj.play();
-  audioObj.onended = () => {
-    document.getElementById("play-btn").disabled = false;
-    document.getElementById("play-btn").innerHTML = "&#8635; Replay Clip";
-    document.getElementById("play-status").innerText = "Select your answer below:";
-    document.getElementById("ans-same").disabled = false;
-    document.getElementById("ans-diff").disabled = false;
-    if (!startTime) startTime = Date.now();
-  };
+  document.getElementById("play-status").innerText = "Playing 7-second clip...";
+
+  unlockTimer = setTimeout(() => {
+    unlockControls("Select your answer below (or click Replay if audio stalled):");
+  }, 8500);
+
+  audioObj.onended = () => unlockControls("Select your answer below:");
+  audioObj.onerror = () => unlockControls("Audio failed to load — click Replay Clip or select an answer to continue:");
+  audioObj.play().catch(() => unlockControls("Playback blocked — click Replay Clip to try again:"));
 }
 
 function selectAnswer(ans) {
@@ -215,5 +228,6 @@ function downloadCSV() {
 </script>
 </body>
 </html>
+
 
 
